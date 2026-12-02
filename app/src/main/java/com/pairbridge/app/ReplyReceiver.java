@@ -86,7 +86,7 @@ public class ReplyReceiver extends BroadcastReceiver {
             HttpURLConnection connection = null;
 
             try {
-                URL url = new URL("http://127.0.0.1:8765/send");
+                URL url = new URL("http://100.80.116.36:8765/send");
 
                 connection = (HttpURLConnection) url.openConnection();
 

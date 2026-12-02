@@ -1,7 +1,7 @@
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-HOST = "127.0.0.1"
+HOST = "0.0.0.0"
 PORT = 8765
 
 class PairBridgeHandler(BaseHTTPRequestHandler):
@@ -43,7 +43,7 @@ class PairBridgeHandler(BaseHTTPRequestHandler):
         return
 
 print("PAIRBRIDGE PYTHON SERVER")
-print("Listening on 127.0.0.1:8765")
+print("Listening on 0.0.0.0:8765")
 print("Waiting for Android messages...\n", flush=True)
 
 HTTPServer((HOST, PORT), PairBridgeHandler).serve_forever()
