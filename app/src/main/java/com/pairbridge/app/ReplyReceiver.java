@@ -9,10 +9,23 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.app.RemoteInput;
 
+import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class ReplyReceiver extends BroadcastReceiver {
 
     private static final String CHANNEL_ID = "pairbridge_messages";
     private static final String KEY_TEXT_REPLY = "pairbridge_reply";
+
+    private static final ExecutorService EXECUTOR =
+        Executors.newSingleThreadExecutor();
 
     public static Notification buildNotification(
         Context context,
@@ -35,7 +48,7 @@ public class ReplyReceiver extends BroadcastReceiver {
         Notification.Action replyAction =
             new Notification.Action.Builder(
                 android.R.drawable.ic_menu_send,
-                "REPLY",
+                "SEND",
                 replyPendingIntent
             )
             .addRemoteInput(remoteInput)
@@ -64,14 +77,62 @@ public class ReplyReceiver extends BroadcastReceiver {
 
         if (reply == null || reply.toString().trim().isEmpty()) return;
 
-        NotificationManager manager =
-            (NotificationManager) context.getSystemService(
-                Context.NOTIFICATION_SERVICE
-            );
+        String message = reply.toString().trim();
 
-        manager.notify(
-            1001,
-            buildNotification(context, "Reply received: " + reply)
-        );
+        final PendingResult pendingResult = goAsync();
+
+        EXECUTOR.execute(() -> {
+
+            HttpURLConnection connection = null;
+
+            try {
+                URL url = new URL("http://127.0.0.1:8765/send");
+
+                connection = (HttpURLConnection) url.openConnection();
+
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(10000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty(
+                    "Content-Type",
+                    "application/json; charset=UTF-8"
+                );
+
+                JSONObject json = new JSONObject();
+                json.put("message", message);
+
+                byte[] data = json.toString().getBytes("UTF-8");
+
+                connection.setFixedLengthStreamingMode(data.length);
+
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write(data);
+                }
+
+                int responseCode = connection.getResponseCode();
+
+                android.util.Log.i(
+                    "PAIRBRIDGE",
+                    "Python backend response: " + responseCode
+                );
+
+            } catch (Exception error) {
+
+                android.util.Log.e(
+                    "PAIRBRIDGE",
+                    "Could not reach Python backend",
+                    error
+                );
+
+            } finally {
+
+                if (connection != null) {
+                    connection.disconnect();
+                }
+
+                pendingResult.finish();
+            }
+        });
     }
 }
